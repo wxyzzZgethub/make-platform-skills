@@ -1,8 +1,8 @@
 ---
 name: makecli
-description: "Use when the user asks to manage Make platform resources with makecli — create/deploy apps, promote beta to production, check build/deploy progress or app URLs, read build/deployment logs, entities, relations, records, query server-side statistics (统计、汇总、分组统计), inspect resources, switch backend context, log in to Make, or run makecli CLI commands. Also triggered by requests like \"部署\", \"发布到 production\", \"promote\", \"部署进度\", \"构建状态\", \"构建日志\", \"部署日志\", \"apply\", \"查看应用\", \"创建记录\", \"登录 Make\", \"切换环境\", or \"/makecli\". Route Make App clone and pull to make-app-code-sync. Does not own DSL schema design (use makedsl), frontend UI (makeui), auth (make-app-auth), Service/API code (make-app-service), runtime packaging (make-app-runtime), OCR integration (make-integration), or canvas-table behavior."
+description: "Use when the user asks to manage Make platform resources with makecli — create apps, inspect app metadata and URLs, manage entities, relations and records, query server-side statistics (统计、汇总、分组统计), inspect resources, switch backend context, log in to Make, or run makecli CLI commands. Also triggered by requests like \"部署\", \"发布到 production\", \"promote\", \"部署进度\", \"构建状态\", \"构建日志\", \"部署日志\", \"apply\", \"查看应用\", \"创建记录\", \"登录 Make\", \"切换环境\", or \"/makecli\". Route app clone, pull, deployment, build progress, deployment logs and production promotion to make-app-delivery. Does not own DSL schema design (use makedsl), frontend UI (makeui), auth (make-app-auth), Service/API code (make-app-service), runtime packaging (make-app-runtime), OCR integration (make-integration), or canvas-table behavior."
 metadata:
-  version: 0.7.10
+  version: 0.7.11
 ---
 
 # makecli — Make Platform CLI
@@ -10,9 +10,9 @@ metadata:
 涉及字段固定默认值时，按 [字段合同](../makedsl/references/FieldDesign.md#字段默认值--default-value) 生成 DSL，先按 [Schema 变更验证](references/schema-change-verification.md) 核实目标实际应用键及工具待发送载荷保留默认值，再展示差异、确认和应用；应用后读回字段顶层 `defaultValue`，并在获授权的测试范围验证缺 key 创建。仅在用户需要业务草稿时组合 [Service 草稿合同](../make-app-service/references/business-record-drafts.md)，正式统计沿用该项目资格；无草稿需求不添加状态字段。使用前检查已安装 CLI 的 `--help`，不编造 `--is-draft` 等未公开选项，缺少支持时走已确认 API 或说明限制。
 
 makecli is the CLI for the Make agentic development platform.
-It manages Apps, Entities, Relations, Records, code deployment, and build/deployment logs.
+It manages Apps, Entities, Relations and Records.
 
-首次拉取或更新已有 Make 应用代码时，使用专门的 [Make 应用代码拉取 Skill](../make-app-code-sync/SKILL.md)。仅安装了 `makecli` Skill 时，可沿用当前通道运行 `makecli skills install make-app-code-sync`。在该入口可用前，Make 仓库的拉取避免回退到系统 Git。
+拉取 Make 应用代码、部署到 Beta、查询构建进度和日志、发布到正式环境时，使用独立的 `make-app-delivery`。仅安装 `makecli` Skill 时，可在已包含该 Skill 的通道运行 `makecli skills install make-app-delivery`。同步 Make 仓库使用 Make 命令。 [应用代码交付 Skill](../make-app-delivery/SKILL.md)
 
 ## Installation
 
@@ -62,13 +62,7 @@ User request arrives
     +- Create/update schema (entity, relation)?
     |   --> Declarative Workflow (preferred)
     |
-    +- Deploy code to Beta (including recreate and deploy)? --> Deploy Code
-    |
-    +- Publish Beta to Prod / 发布到 prod 环境上? --> Promote Beta to Prod
-    |
-    +- Build/deploy progress? --> app deploy --status / --wait ; app promote --status --id <promoteId> / --wait
-    |
-    +- Build output / deployment lifecycle logs? --> Read Build and Deployment Logs
+    +- 拉取、部署、查看构建进度或日志、发布到正式环境？ --> make-app-delivery
     |
     +- App overview + environment URLs? --> app info <appKey>
     |
@@ -106,78 +100,6 @@ Key rules:
 - Entity/Relation: create if new, update if exists. **App is create-only — apply never updates an existing App**
 - A raw CLI exit `1` can also be an execution error. The verified preview tool returns `0` for verified no differences, `1` for verified differences, and `2` to stop; follow the linked workflow before confirmation or apply.
 - Directory scan recurses into immediate subdirs by default (`--max-depth 2`, shared by diff/apply)
-
-## Workflow: Deploy Code
-
-```bash
-makecli preflight                      # validate against the build spec (build mode auto-detected)
-git add -A && git commit -m "..."      # deploy pushes committed HEAD; dirty worktree is refused
-makecli app deploy --context <context> --profile <profile> --wait  # push committed HEAD to Beta + block until terminal state
-```
-
-Deploy reads the app key from `apps/dsl/app.yaml` and refuses apps never registered via `app create`.
-
-部署因 `non-fast-forward` 被拒绝时，保留本地提交，沿用本次部署的 `context` 和 `profile` 进入 [Make 应用代码拉取 Skill](../make-app-code-sync/SKILL.md)。处理分叉并完成验证后再重试部署。
-
-**`--wait` is the agent-friendly path** — one call, one verdict:
-- Exit code **0** = build SUCCESS (environment URL printed as `URL:` row) / **2** = build FAILED or CANCELED (error detail printed) / **124** = timeout (`--timeout`, default 5m; build may still be running)
-- Re-running after a timeout re-attaches to the same build (keyed by HEAD commit sha) — it's idempotent
-
-**Check progress without pushing:**
-```bash
-makecli app deploy --status                # one-shot snapshot of the current HEAD's deploy status
-makecli app deploy --status --output json  # machine-readable (BuildTask fields + url on success)
-makecli app deploy --status --wait         # block until terminal state, no push
-```
-
-### Beta deployment result and next step
-
-Apply this completion flow to every successful Beta deployment, including a user-authorized recreate-and-deploy flow:
-
-- Verify `app info <appKey>` in the same context/profile reports Beta `Ready` for the deployed commit. Report the Beta URL, build/commit, and checks actually completed; keep authenticated browser acceptance separate.
-- Offer **发布到 prod 环境上** as the next step. In Codex clients that support follow-up actions, emit the following as a Markdown list item outside a code fence. Replace every placeholder with the verified non-secret value before emitting it:
-
-```markdown
-- :codex-followup[发布到 prod 环境上]{prompt="将应用 <appKey> 在 backend context <context>、profile <profile> 下刚完成的 Beta 构建 <buildId>（commit <commitSha>）发布到同一 context 的 Prod 环境。先核对 Beta 仍是该构建，若已变化则说明差异并等待确认；发布后验证 Prod Ready、健康接口和统一登录响应。"}
-```
-
-- In clients without follow-up actions, say: `如需发布当前 Beta 版本到正式环境，请输入“发布到 prod 环境上”。`
-- Showing the guide does not authorize promotion. A submitted follow-up or an explicit equivalent request does; proceed without asking for the same permission again.
-- Do not show the guide for pending/failed deployments, after successful promotion of this release, or when the same Beta code **and Console configuration** are already confirmed published. Matching commit SHAs alone cannot rule out unpublished Console changes. If Prod publication is already authorized, continue to promotion instead of offering the guide.
-
-## Workflow: Promote Beta to Prod
-
-`app promote` publishes Beta's Console configuration and last successful deployment commit to the paired Prod App. It pushes no local code. A request such as **发布到 prod 环境上** after Beta deployment selects this workflow and keeps the same backend context/profile; changing the backend context is a separate user request.
-
-1. Read `makecli app promote --help` and refresh `app info <appKey>` in the established context/profile. Confirm the Beta source is Ready; if a follow-up names a build that has changed, report the difference and obtain confirmation for the new source. If the installed CLI lacks `promote`, report the limitation rather than guessing a legacy command.
-2. With the user's explicit production authorization, run from the App project directory:
-
-```bash
-makecli app promote --context <context> --profile <profile> --yes --wait
-```
-
-3. If the wait times out, retain the promote ID and resume the same run with `app promote --status --id <promoteId> --wait` in the same context/profile. Do not start a duplicate promotion to check progress.
-4. Verify `app info <appKey>` reports Prod `Ready` and the expected commit, then check the Prod URL and applicable health/auth endpoints. Report the Prod URL, build/commit, backend context, and any unverified browser acceptance. On failure, report the failed step and error without claiming publication succeeded.
-
-See [CLI reference](references/cli-reference.md#app-promote) for promote status flags and exit codes.
-
-## Workflow: Read Build and Deployment Logs
-
-Use `logs deploy` for build output and deployment lifecycle events. Application runtime and audit logs are outside this command's scope. Check `makecli logs deploy --help` first; if the installed CLI lacks the command or required flags, report that limitation.
-
-```bash
-makecli logs deploy --stage all --tail 100 -f --timeout 3m
-makecli logs deploy --appRole prod --commit-sha <fullSHA> --stage deploy
-makecli logs deploy --app <appKey> --commit-sha <fullSHA> --output json
-```
-
-App and commit default to `apps/dsl/app.yaml` and Git HEAD; `--appRole` defaults to `beta`. For a specific deployment, use its full commit SHA and preserve its backend context/profile. A follow reads until the selected stage completes or the total timeout expires; after a timeout, keep the same SHA and app role when retrying.
-
-JSON snapshots report the selected `beta` or `prod` role in `appRole`.
-
-Exit 0 means the logs were read successfully, including logs of failed deployments. Use `app deploy --status` or `app promote --status --id <promoteId>` to determine the deployment result.
-
-See [logs deploy reference](references/cli-reference.md#logs-deploy) for stages, tail, cursors, output, and exit codes.
 
 ## Workflow: Imperative Operations
 
@@ -236,8 +158,6 @@ makecli configure resolve --target local-preview --output=json
 
 For local preview, use `configure resolve --target local-preview --output=json` as the primary source of the effective public Make origin. Consume `make_api_origin` as a bare origin and let the local-preview Service add the browser-facing `/api/make` scope. Profile-specific host overrides such as `meta-server-url` and `repo-server-url` should be origins; path-scoped legacy values must be normalized before adapter URL construction.
 
-`--context` belongs on the specific `makecli` command being executed; do not route it through project-local package scripts such as `corepack pnpm run verify:publish -- --context dev`. New Make Apps and explicit runtime migrations use the `make-app-runtime` runtime baseline (Node.js `22.20.0`, Corepack `0.34.0`, and `pnpm@10.20.0` through Corepack); ordinary deployment work must not rewrite an existing App's runtime declaration. Run the project gate before `makecli app deploy --wait` to Beta. After explicit production authorization, use `makecli app promote --yes --wait` in the same context/profile.
-
 **Profiles:** All commands accept `--profile <name>` (default: "default").
 **Config files:** `~/.make/credentials` and `~/.make/config` (INI format).
 
@@ -249,16 +169,15 @@ makecli whoami
 
 ## Common Patterns
 
-**From zero to production:**
+**创建应用并准备 Schema：**
 ```bash
 ! makecli login                                   # 1. Authenticate (user runs via !)
 makecli app create shop --name "我的商城"          # 2. Scaffold + register + initial commit
 cd shop                                           # 3. Write DSL (makedsl skill) under apps/dsl/
 # 按 Declarative Schema 工作流分别预览、确认、应用；不得串联 diff 与 apply。
-git add -A && git commit -m "feat: initial app"   # 4. Develop, then commit
-makecli app deploy --wait                         # 5. Deploy to Beta, wait for build, get URL
-makecli app promote --wait                        # 6. Verified in Beta + user authorized? Publish it to Prod (confirm)
 ```
+
+应用代码就绪后的部署和发布见 [应用代码交付 Skill](../make-app-delivery/SKILL.md)。
 
 **Inspect remote state:**
 ```bash
@@ -275,8 +194,5 @@ makecli schema --app <app>                # aggregated app + entities + relation
 - **Don't use imperative commands for bulk schema setup.** Use YAML + apply instead.
 - **Don't guess CLI flags.** Read `@references/cli-reference.md` if unsure.
 - **Don't run interactive commands via Bash tool.** `login`, `configure token`, `configure config` block on user input — tell user to run via `!`.
-- **Don't pass `--yes` to `app delete` or `app promote` without explicit user consent.** These flags skip safety confirmations.
-- **Don't promote before beta is deployed and verified.** `app promote` publishes the server's beta state, not your local code.
-- **Don't deploy with a dirty worktree.** `app deploy` pushes committed HEAD only — commit first, it never auto-commits.
-- **Don't hand-roll polling loops over `--status`.** Use `deploy --status --wait` / `promote --status --id <promoteId> --wait`.
+- **Don't pass `--yes` to `app delete` without explicit user consent.** This flag skips its confirmation.
 - **Don't write DSL YAML from memory.** Invoke the `makedsl` skill for schema reference.

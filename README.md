@@ -56,7 +56,7 @@ npx skills update -g
 
 `npx skills update` 只更新已安装的 Skill；安装仓库新增的 Skill 或切换分支时，使用 `makecli skills update` 或上述 `npx skills add`。
 
-首次使用 Make 应用代码拉取 Skill 时，先确认所选通道已包含该 Skill。全量安装可运行 `makecli skills update`。`role=user` 等只安装 `makecli` 的场景，可沿用当前通道显式运行 `makecli skills install make-app-code-sync`。
+首次使用 Make 应用代码交付 Skill 时，先确认所选通道已包含该 Skill。全量安装可运行 `makecli skills update`。`role=user` 等只安装 `makecli` 的场景，可沿用当前通道显式运行 `makecli skills install make-app-delivery`。
 
 ### 字段展示合同的配套升级
 
@@ -114,10 +114,10 @@ Codex 判断优先级：
 | 权限、单应用权限、App 权限、`/principal/permission`、`/api/make/app/principal/permission`、菜单权限、对象导航、路由权限、按钮权限、字段可新建、可见、可编辑、`creatable`、`createFields`、read/create/update/delete、URL 防绕过、刷新权限 | `make-app-permission` | Make 项目默认必须接入；负责单个 App 权限链路、Service 调 Make IAM、App scope、`meta.entity.read` 对象导航、`meta.field.read` 表头和 `data.record.read` 数据行的独立权限，以及 `createFields` 与字段 `creatable/readable/editable` 独立权限、创建提交白名单、路由和按钮权限、刷新重取和测试；不负责平台管理权限、认证机制、通用 Service API、UI 布局、CanvasTable 内部、DSL 或部署 |
 | 登录、认证、Token、统一登录、OAuth、Cookie、Session、logout、401/403、current-context 身份、`tenantName`、飞书容器退出可见性、`/api/make/**` 鉴权请求 | `make-app-auth` | 负责认证、身份上下文与宿主环境信号，不负责账户抽屉布局和打包发布 |
 | Trace ID、`traceparent`、`X-Log-Id`、请求关联日志、网络/HTTP/业务错误卡片、`@qfei-design/make-app-observability` | `make-app-observability` | 所有新建 Make App 默认接入；负责 UI 到 Gateway 的 Trace ID 链路和公共错误展示，不负责认证、Service 路由、AI 协议或 Trace 后端部署 |
-| 打包、发布、镜像入口、K8s、Service 启动失败、`apps/ui/dist`、`apps/service/dist/server.js`、Service 端口 `3000`、workspace/package.json、`X-Forwarded-Host` | `make-app-runtime` | 只负责运行态和打包发布契约，不负责 Service API、认证实现或 Make adapter 配置语义 |
+| 打包、构建产物、镜像入口、K8s、Service 启动失败、`apps/ui/dist`、`apps/service/dist/server.js`、Service 端口 `3000`、workspace/package.json、`X-Forwarded-Host` | `make-app-runtime` | 负责运行结构、构建产物和项目发布门禁；部署及结果验收交给 `make-app-delivery` |
 | App/Entity/Relation/Field 建模、DSL YAML、对象、字段、关系、选项 | `makedsl` | 只负责 DSL 设计和生成，不负责远端 apply |
-| `makecli` 命令、diff、apply、部署、查看应用/实体/关系/记录、配置 token/server-url | `makecli` | 只负责 Make CLI 操作，不负责 UI/认证实现 |
-| 首次拉取 Make 应用代码、更新已有 Make 项目、部署遇到 `non-fast-forward` 后同步 Beta 代码 | [make-app-code-sync](skills/make-app-code-sync/SKILL.md) | 使用 Make 凭证执行 `makecli app clone` 或 `makecli app pull`，处理拉取分叉；部署和发布交给 `makecli` |
+| 拉取或更新 Make 应用代码、部署预检、Beta 部署、查看构建进度或部署日志、发布正式环境 | [make-app-delivery](skills/make-app-delivery/SKILL.md) | 负责 Make 凭证拉取、同步分叉、Beta 部署和验收、构建及部署问题定位、正式发布及验收 |
+| `makecli` 命令、diff、apply、查看应用/实体/关系/记录、配置 token/server-url | `makecli` | 负责 Make CLI 通用命令和资源操作，应用代码交付交给 `make-app-delivery` |
 | 发票、票据、OCR、验真、识别金额/税号/票据内容 | `make-integration` | 只负责 Make 集成服务能力 |
 
 常见组合：
@@ -144,8 +144,8 @@ Codex 判断优先级：
 - 做一个登录后的页面：`makeui` + `make-app-auth`
 - 做新 Make App 的桌面/移动双端 UI：`makeui` + `make-app-permission` + `make-app-auth` + `make-app-observability`；移动端不是可选项，除非用户明确退出或指定特殊定制，否则默认接入 `@qfei-design/make-app-mobile@0.1.16` 并遵循冻结的 Make App 手机视觉与交互基线。`0.1.7` 只是最低 API 版本，通用视觉交付至少需要 `0.1.9`，手机高级筛选另需移动包 `0.1.11+` 和筛选包 `1.1.0+`；已安装移动包还必须通过 `skills/makeui/scripts/verify-mobile-package-surface.mjs` 的 iOS 输入与附件视觉校验，失败时报告包依赖阻断。手机对象列表默认卡片化，不显示 CanvasTable、分组、排序、记录多选或批量操作；表格、操作、筛选、AI 助手再按对应 Skill 组合
 - 做 Service-fronted 登录后接口：`make-app-service` + `make-app-auth`
-- 打包发布失败或 Service 启动失败：`make-app-runtime`
-- 新增对象字段并部署：`makedsl` + `makecli`
+- 部署失败：用 `make-app-delivery` 查构建和部署事件。涉及打包或 Service 启动时配合 `make-app-runtime`。
+- 新增对象字段并部署：`makedsl` + `makecli` + `make-app-delivery`
 - 新建完整 Make App：默认包含 `make-app-observability`、`make-app-permission` 和 `make-app-actions`，通常组合 `makedsl` + `makecli` + `make-app-auth` + `make-app-service` + `make-app-permission` + `make-app-observability` + `makeui` + `canvas-table-integration` + `make-app-actions`
 - 每个新项目在 PRD／DSL 确认后、搭建 UI 前，都必须询问用户是否使用 MakeDesign 并等待答复。只有 PRD 或用户描述已明确指定 UI 组件库，或已提供有效的 MakeDesign 方案链接时，才直接采用该选择。选择 MakeDesign 后，主动打开选择页面，同时在会话中提供可点击链接及复制回传步骤。视觉来源与唯一组件基座分开，MakeDesign 默认使用 Ant Design 并告知用户；已指定其他库则保留，不增加必答问题或混入另一套库。完整方案驱动 PC／平板所有页面的布局、导航、颜色、字体、间距、控件及细节；手机只跟主题主色／选中强调色，保留原移动专用控件、布局、字号及交互，验收样例不是新项目默认；不能只应用主色或静默忽略未支持的选择。两条视觉路线都遵守统一 Form／Detail、字段图标及 Make 平台合同，默认不复制原型控件。交互细节见 [视觉来源与组件基座](skills/makeui/references/component-usage.md#selection-strategy)、[完整方案应用](skills/makeui/references/component-usage.md#完整方案应用与差异记录) 和 [AntD 基座接入](skills/makeui/references/antd-foundation.md)。已有项目沿用现有组件库。
 - MakeDesign 的职责为风格、布局选择、预览和方案交接；组件行为及 Make 表单／详情标准由 makeui 统一维护，官网只同步固定版本的生成快照。维护入口与旧控件兼容见 [设计方案与组件实现的维护边界](skills/makeui/references/component-usage.md#设计方案与组件实现的维护边界)。

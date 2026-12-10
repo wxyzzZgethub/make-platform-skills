@@ -21,7 +21,7 @@ const environment = read('skills/make-env-setup/SKILL.md');
 const filter = read('skills/make-app-filter/SKILL.md');
 const auth = read('skills/make-app-auth/SKILL.md');
 const canvas = read('skills/canvas-table-integration/SKILL.md');
-const cli = read('skills/makecli/SKILL.md');
+const delivery = read('skills/make-app-delivery/SKILL.md');
 const mobileDefaults = read('skills/makeui/references/mobile-defaults.md');
 
 assert.match(
@@ -86,19 +86,19 @@ assert.doesNotMatch(
 );
 assert.doesNotMatch(runtime, /Preview deployment/, 'runtime migration verification must use the Beta deployment flow');
 assert.match(
-  runtime,
+  delivery,
   /makecli app deploy --context <context> --profile <profile> --wait/,
-  'runtime publish guidance must deploy the verified build to Beta in the selected backend context',
+  'delivery guidance must deploy the verified build to Beta in the selected backend context',
 );
 assert.match(
-  runtime,
+  delivery,
   /makecli app promote --context <context> --profile <profile> --yes --wait/,
-  'runtime guidance must reserve Prod publication for an explicitly authorized Beta promotion',
+  'delivery guidance must reserve Prod publication for an explicitly authorized Beta promotion',
 );
 assert.match(
   runtime,
-  /explicit user authorization[\s\S]{0,180}makecli app promote/,
-  'runtime guidance must require user authorization before publishing Beta to Prod',
+  /\.\.\/make-app-delivery\/SKILL\.md/,
+  'runtime guidance must route deployment and publication to the delivery Skill',
 );
 assert.match(
   environment,
@@ -237,9 +237,9 @@ assert.match(
   'CanvasTable must preserve the existing pnpm workflow for non-Make projects',
 );
 assert.match(
-  cli,
-  /corepack pnpm run verify:publish[\s\S]*Node\.js `22\.20\.0`/,
-  'makecli publishing guidance must preserve the Make App pnpm baseline',
+  delivery,
+  /corepack pnpm run verify:publish[^\n]+(?:既有|存量)应用/,
+  'delivery guidance must keep the declared publish gate for legacy Make Apps',
 );
 
 const makeAppMarkdownFiles = fs.readdirSync(path.join(repoRoot, 'skills'), { withFileTypes: true })

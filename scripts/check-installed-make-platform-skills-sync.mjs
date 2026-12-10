@@ -17,7 +17,7 @@ const skillNames = [
   'make-app-sort',
   'make-app-group',
   'make-ai-assistant',
-  'make-app-code-sync',
+  'make-app-delivery',
   'make-app-runtime',
   'make-app-observability',
   'make-env-setup',

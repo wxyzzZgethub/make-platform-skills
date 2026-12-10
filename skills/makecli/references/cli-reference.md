@@ -116,6 +116,8 @@ Profile-only keys (`meta-server-url`, `repo-server-url`, `auth-server-url`, `X-T
 
 ## app
 
+从代码拉取、部署预检到 Beta 验收和正式发布的流程见 [Make 应用代码交付 Skill](../../make-app-delivery/SKILL.md)。本参考保留各命令的参数和行为。
+
 ### app init
 
 ```
@@ -138,7 +140,7 @@ makecli app create <appKey> [--name <display>] [--description <desc>] [--dry-run
 
 ### app clone 和 app pull
 
-首次拉取、更新已有项目和部署分叉后的拉取流程由 [Make 应用代码拉取 Skill](../../make-app-code-sync/SKILL.md) 维护。
+首次拉取、更新已有项目和部署分叉后的拉取流程见 [同步应用代码](../../make-app-delivery/SKILL.md#同步应用代码)。
 
 ### app list
 
