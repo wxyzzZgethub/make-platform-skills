@@ -56,6 +56,8 @@ npx skills update -g
 
 `npx skills update` 只更新已安装的 Skill；安装仓库新增的 Skill 或切换分支时，使用 `makecli skills update` 或上述 `npx skills add`。
 
+首次使用 Make 应用代码拉取 Skill 时，先确认所选通道已包含该 Skill。全量安装可运行 `makecli skills update`。`role=user` 等只安装 `makecli` 的场景，可沿用当前通道显式运行 `makecli skills install make-app-code-sync`。
+
 ### 字段展示合同的配套升级
 
 Date／DateTime 的 format 和 Number／Currency／Percent 的展示交接使用以下配套基线（以目标通道实际发布为准）：
@@ -115,6 +117,7 @@ Codex 判断优先级：
 | 打包、发布、镜像入口、K8s、Service 启动失败、`apps/ui/dist`、`apps/service/dist/server.js`、Service 端口 `3000`、workspace/package.json、`X-Forwarded-Host` | `make-app-runtime` | 只负责运行态和打包发布契约，不负责 Service API、认证实现或 Make adapter 配置语义 |
 | App/Entity/Relation/Field 建模、DSL YAML、对象、字段、关系、选项 | `makedsl` | 只负责 DSL 设计和生成，不负责远端 apply |
 | `makecli` 命令、diff、apply、部署、查看应用/实体/关系/记录、配置 token/server-url | `makecli` | 只负责 Make CLI 操作，不负责 UI/认证实现 |
+| 首次拉取 Make 应用代码、更新已有 Make 项目、部署遇到 `non-fast-forward` 后同步 Beta 代码 | [make-app-code-sync](skills/make-app-code-sync/SKILL.md) | 使用 Make 凭证执行 `makecli app clone` 或 `makecli app pull`，处理拉取分叉；部署和发布交给 `makecli` |
 | 发票、票据、OCR、验真、识别金额/税号/票据内容 | `make-integration` | 只负责 Make 集成服务能力 |
 
 常见组合：

@@ -136,6 +136,10 @@ makecli app create <appKey> [--name <display>] [--description <desc>] [--dry-run
 - `--dry-run`: validate remote creation only (`X-Dry-Run` header) — no scaffold, no git, no repo prep
 - `-f`: create from a Make.App YAML, **remote only, no scaffold**
 
+### app clone 和 app pull
+
+首次拉取、更新已有项目和部署分叉后的拉取流程由 [Make 应用代码拉取 Skill](../../make-app-code-sync/SKILL.md) 维护。
+
 ### app list
 
 ```

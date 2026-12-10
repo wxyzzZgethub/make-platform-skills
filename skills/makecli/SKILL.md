@@ -1,8 +1,8 @@
 ---
 name: makecli
-description: "Use when the user asks to manage Make platform resources with makecli — create/deploy apps, promote beta to production, check build/deploy progress or app URLs, read build/deployment logs, entities, relations, records, query server-side statistics (统计、汇总、分组统计), inspect resources, switch backend context, log in to Make, or run makecli CLI commands. Also triggered by requests like \"部署\", \"发布到 production\", \"promote\", \"部署进度\", \"构建状态\", \"构建日志\", \"部署日志\", \"apply\", \"查看应用\", \"创建记录\", \"登录 Make\", \"切换环境\", or \"/makecli\". Does not own DSL schema design (use makedsl), frontend UI (makeui), auth (make-app-auth), Service/API code (make-app-service), runtime packaging (make-app-runtime), OCR integration (make-integration), or canvas-table behavior."
+description: "Use when the user asks to manage Make platform resources with makecli — create/deploy apps, promote beta to production, check build/deploy progress or app URLs, read build/deployment logs, entities, relations, records, query server-side statistics (统计、汇总、分组统计), inspect resources, switch backend context, log in to Make, or run makecli CLI commands. Also triggered by requests like \"部署\", \"发布到 production\", \"promote\", \"部署进度\", \"构建状态\", \"构建日志\", \"部署日志\", \"apply\", \"查看应用\", \"创建记录\", \"登录 Make\", \"切换环境\", or \"/makecli\". Route Make App clone and pull to make-app-code-sync. Does not own DSL schema design (use makedsl), frontend UI (makeui), auth (make-app-auth), Service/API code (make-app-service), runtime packaging (make-app-runtime), OCR integration (make-integration), or canvas-table behavior."
 metadata:
-  version: 0.7.8
+  version: 0.7.10
 ---
 
 # makecli — Make Platform CLI
@@ -11,6 +11,8 @@ metadata:
 
 makecli is the CLI for the Make agentic development platform.
 It manages Apps, Entities, Relations, Records, code deployment, and build/deployment logs.
+
+首次拉取或更新已有 Make 应用代码时，使用专门的 [Make 应用代码拉取 Skill](../make-app-code-sync/SKILL.md)。仅安装了 `makecli` Skill 时，可沿用当前通道运行 `makecli skills install make-app-code-sync`。在该入口可用前，Make 仓库的拉取避免回退到系统 Git。
 
 ## Installation
 
@@ -114,6 +116,8 @@ makecli app deploy --context <context> --profile <profile> --wait  # push commit
 ```
 
 Deploy reads the app key from `apps/dsl/app.yaml` and refuses apps never registered via `app create`.
+
+部署因 `non-fast-forward` 被拒绝时，保留本地提交，沿用本次部署的 `context` 和 `profile` 进入 [Make 应用代码拉取 Skill](../make-app-code-sync/SKILL.md)。处理分叉并完成验证后再重试部署。
 
 **`--wait` is the agent-friendly path** — one call, one verdict:
 - Exit code **0** = build SUCCESS (environment URL printed as `URL:` row) / **2** = build FAILED or CANCELED (error detail printed) / **124** = timeout (`--timeout`, default 5m; build may still be running)
